@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Card score keeper</title>
-<meta name="claude:search" content="A score keeper for trick-taking card games where players bid how many tricks they will take, like Oh Hell or Judgement. Set the highest round (up to 9), add players, then tap bids and tricks taken on a number pad. The dealer moves each round and bidding starts from the next player. Totals fill a compact sheet, green for hits and amber or red for misses, on a green ground.">
+<meta name="claude:search" content="A score keeper for trick-taking card games where players bid how many tricks they will take, like Oh Hell or Judgement. Play rounds that go up and down, down and up, or always with the same number of cards, add players, then tap bids and tricks taken on a number pad. The dealer moves each round and bidding starts from the next player. Totals fill a compact sheet, green for hits and amber or red for misses, on a green ground.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#07755a">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap">
@@ -31,7 +31,8 @@ button.main{background:var(--pri);color:var(--onpri)}
 #tools{gap:8px}#tools button{background:rgb(255 255 255/.16);color:#fff;font-size:14px;padding:0 13px;min-height:42px}
 :focus-visible{outline:3px solid #4aa3ff;outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:10px}
-#rctl{margin-top:12px}
+#modes{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--key);border-radius:14px;padding:4px;margin:12px 0;max-width:460px}
+#modes button{background:none;padding:0 4px;font-size:14px;letter-spacing:-.01em}#modes button[aria-pressed=true]{background:var(--pri);color:var(--onpri)}
 .step{display:flex;align-items:center;gap:6px;margin-right:20px}
 .step>span{min-width:118px}
 .step button{width:44px;padding:0;font-size:21px}
@@ -88,8 +89,8 @@ select{appearance:none;font:700 16px Manrope,system-ui,sans-serif;color:var(--in
 #sheet tr.now th button{background:var(--pri);color:var(--onpri)}
 #result .big{font-size:clamp(26px,5vw,40px)}
 #result ol{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 24px}
-#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:5;display:flex;gap:14px;align-items:center;background:#08231a;color:#fff;border:1px solid #4d7565;border-radius:13px;padding:8px 8px 8px 16px;width:max-content;max-width:calc(100vw - 32px)}
-#toast button{background:var(--pri);color:var(--onpri)}
+#toast{position:fixed;top:12px;right:max(16px,calc(50vw - 574px));z-index:5;display:flex;gap:14px;align-items:center;background:#08231a;color:#fff;border:1px solid #4d7565;border-radius:13px;padding:8px 8px 8px 16px;width:max-content;max-width:calc(100vw - 32px)}
+#toast button{background:var(--pri);color:var(--onpri);flex:none}#toast #shut{display:grid;place-items:center;width:44px;padding:0;margin-left:-8px;background:none;color:#cfe5db}
 </style>
 </head>
 <body>
@@ -101,10 +102,15 @@ select{appearance:none;font:700 16px Manrope,system-ui,sans-serif;color:var(--in
   <section id="setup">
     <div class="panel" id="rounds">
       <h2>Rounds</h2><p id="rnote"></p>
-      <div class="row" id="rctl">
-        <div class="step"><span>Highest round</span><button id="max-d" aria-label="Lower highest round">-</button><output class="num" id="max-v"></output><button id="max-u" aria-label="Raise highest round">+</button></div>
-        <div class="step"><span>Times to play it</span><button id="reps-d" aria-label="Play the highest round fewer times">-</button><output class="num" id="reps-v"></output><button id="reps-u" aria-label="Play the highest round more times">+</button></div>
-        <label class="tick"><input type="checkbox" id="down">Go back down to 1</label>
+      <div id="rctl">
+        <div id="modes" role="group" aria-label="Game mode"><button data-m="up" id="m-up">Up and down</button><button data-m="dip" id="m-dip">Down and up</button><button data-m="same" id="m-same">Same cards</button></div>
+        <div class="row">
+        <div class="step" id="max-s"><span>Highest round</span><button id="max-d" aria-label="Lower highest round">-</button><output class="num" id="max-v"></output><button id="max-u" aria-label="Raise highest round">+</button></div>
+        <div class="step" id="reps-s"><span>Times to play it</span><button id="reps-d" aria-label="Play the highest round fewer times">-</button><output class="num" id="reps-v"></output><button id="reps-u" aria-label="Play the highest round more times">+</button></div>
+        <div class="step" id="cards-s"><span>Cards each</span><button id="cards-d" aria-label="Deal fewer cards">-</button><output class="num" id="cards-v"></output><button id="cards-u" aria-label="Deal more cards">+</button></div>
+        <div class="step" id="rounds-s"><span>Rounds</span><button id="rounds-d" aria-label="Play fewer rounds">-</button><output class="num" id="rounds-v"></output><button id="rounds-u" aria-label="Play more rounds">+</button></div>
+        <label class="tick" id="down-s"><input type="checkbox" id="down"><span id="down-t"></span></label>
+        </div>
       </div>
       <div id="fan"></div>
     </div>
@@ -134,18 +140,22 @@ select{appearance:none;font:700 16px Manrope,system-ui,sans-serif;color:var(--in
     <div class="panel"><h2>Score sheet</h2><p>Total, then bid/took. Tap a round to fix it.</p><div class="scroll"><table id="sheet"></table></div></div>
   </section>
 </main>
-<div id="toast" role="status" hidden><span id="tmsg"></span><button id="undo">Undo</button></div>
+<div id="toast" role="status" hidden><span id="tmsg"></span><button id="undo">Undo</button><button id="shut" aria-label="Dismiss"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button></div>
 <script>
 {
 const $=i=>document.getElementById(i),KEY='card-score-v1';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const blank=()=>({max:9,reps:3,down:true,players:[1,2,3,4].map(id=>({id,name:''})),next:5,s:{},d:{},first:null,on:false,cur:0});
+const blank=()=>({mode:'up',max:9,reps:3,down:true,cards:5,rounds:10,players:[1,2,3,4].map(id=>({id,name:''})),next:5,s:{},d:{},first:null,on:false,cur:0});
 let g=blank(),act=null,editing=false,prev=null,timer;
 
 // The spreadsheet formula: points for one round
 const pts=(bid,took)=>bid===took?(bid===0?5:10*bid):took<bid?10*(took-bid):took-bid;
 
-const seq=()=>{const a=[];for(let i=1;i<g.max;i++)a.push(i);for(let i=0;i<g.reps;i++)a.push(g.max);if(g.down)for(let i=g.max-1;i>0;i--)a.push(i);return a};
+// Cards dealt in each round. 'up': 1 to the highest and back, 'dip': the highest to 1 and back, 'same': always as many
+const seq=()=>{if(g.mode==='same')return Array(g.rounds).fill(g.cards);
+  const rise=Array.from({length:g.max-1},(_,i)=>i+1),fall=[...rise].reverse();
+  return g.mode==='dip'?[g.max,...fall,...(g.down?[...rise.slice(1),...(g.max>1?[g.max]:[])]:[])]:[...rise,...Array(g.reps).fill(g.max),...(g.down?fall:[])]};
+const LIM={max:9,reps:9,cards:9,rounds:50},USES={up:['max','reps','down'],dip:['max','down'],same:['cards','rounds']};
 const cell=(r,id)=>g.s[r]?.[id]||[null,null];
 const full=c=>c[0]!==null&&c[1]!==null;
 // Stronger color for more points won or lost; amber when a player took too many
@@ -181,11 +191,14 @@ function draw(){
 }
 function drawSetup(){
   const a=seq();
-  $('rnote').textContent=g.on?a.length+' rounds. To change them, start a new game.':a.length+(a.length===1?' round':' rounds')+', each named after how many cards are dealt.';
+  const same=g.mode==='same',len=a.length+(a.length===1?' round':' rounds')+(same?`, ${g.cards} ${g.cards===1?'card':'cards'} each`:'');
+  $('rnote').textContent=g.on?len+'. To change them, start a new game.':same?len+'.':len+', each named after how many cards are dealt.';
   $('rctl').hidden=g.on;
-  $('max-v').textContent=g.max;$('reps-v').textContent=g.reps;$('down').checked=g.down;
-  $('max-d').disabled=g.max<2;$('max-u').disabled=g.max>8;$('reps-d').disabled=g.reps<2;$('reps-u').disabled=g.reps>8;
-  $('fan').innerHTML=a.map(n=>`<i class="${n===g.max?'top':''}">${n}</i>`).join('');
+  for(const b of $('modes').children)b.setAttribute('aria-pressed',b.dataset.m===g.mode);
+  for(const k of [...Object.keys(LIM),'down'])$(k+'-s').hidden=!USES[g.mode].includes(k);
+  for(const k in LIM){$(k+'-v').textContent=g[k];$(k+'-d').disabled=g[k]<2;$(k+'-u').disabled=g[k]>=LIM[k]}
+  $('down').checked=g.down;$('down-t').textContent=g.mode==='dip'?'Go back up to '+g.max:'Go back down to 1';
+  $('fan').innerHTML=a.map(n=>`<i class="${!same&&n===g.max?'top':''}">${n}</i>`).join('');
   $('plist').innerHTML=g.players.map((p,i)=>`<div><input id="n${p.id}" data-p="${i}" maxlength="20" autocomplete="off" enterkeyhint="next" aria-label="Name of player ${i+1}" placeholder="Player ${i+1}" value="${esc(p.name)}"><button id="x${p.id}" data-x="${i}" aria-label="Remove ${esc(nm(p,i))}" ${g.players.length<3?'disabled':''}>Remove</button></div>`).join('');
   $('addp').disabled=g.players.length>11;
   $('firstbox').hidden=g.on;$('first').innerHTML=names();
@@ -204,7 +217,7 @@ function drawGame(){
   $('say').textContent=bad?`Tricks taken add up to ${sum(1)}, but this round has ${n}. Check the Took column.`:ok?'Round complete.':even?`Bids add up to ${n}, the same as the cards. ${nm(g.players[dl],dl)} deals and has to change the bid.`:bids?`${sum(0)} bid for ${n} ${n===1?'trick':'tricks'}. Now enter what each player took.`:act?`${nm(g.players[act.i],act.i)} ${act.f?': how many tricks taken?':act.i===op?'bids first.':act.i===dl?`deals, so bids last. ${sum(0)} bid so far${no===null?` for ${n} ${n===1?'trick':'tricks'}`:`, so ${no} is not allowed`}.`:'bids next.'}`.replace(' :',':'):'Tap a box to fill it in.';
   $('pad').innerHTML=Array.from({length:n+1},(_,k)=>`<button id="k${k}" data-k="${k}" ${k===no?'class="no" aria-label="'+k+', not allowed" ':''}${act&&k!==no?'':'disabled'}>${k}</button>`).join('');
   $('clear').disabled=!act;$('next').hidden=r===a.length-1;$('next').className=ok?'main':'';
-  $('sheet').innerHTML=`<thead><tr><th></th>${g.players.map((p,i)=>`<th title="${esc(nm(p,i))}" style="--c:${PAL[i]}">${esc(nm(p,i))}</th>`).join('')}</tr></thead><tbody>${a.map((m,k)=>`<tr data-r="${k}" class="${k===r?'now':''}"><th><button id="r${k}" aria-label="Open round ${k+1}, ${m} cards">${m}</button></th>${g.players.map(p=>{const c=cell(k,p.id);return full(c)?`<td class="${tone(...c)}">${total(p.id,k)}<small>${c[0]}/${c[1]}</small></td>`:'<td></td>'}).join('')}</tr>`).join('')}</tbody>`;
+  $('sheet').innerHTML=`<thead><tr><th></th>${g.players.map((p,i)=>`<th title="${esc(nm(p,i))}" style="--c:${PAL[i]}">${esc(nm(p,i))}</th>`).join('')}</tr></thead><tbody>${a.map((m,k)=>`<tr data-r="${k}" class="${k===r?'now':''}"><th><button id="r${k}" aria-label="Open round ${k+1}, ${m} ${m===1?'card':'cards'}">${g.mode==='same'?k+1:m}</button></th>${g.players.map(p=>{const c=cell(k,p.id);return full(c)?`<td class="${tone(...c)}">${total(p.id,k)}<small>${c[0]}/${c[1]}</small></td>`:'<td></td>'}).join('')}</tr>`).join('')}</tbody>`;
   $('sheet').style.minWidth=28+46*g.players.length+'px';
   const over=done(a.length-1);$('result').hidden=!over;
   if(over){const s=table(),w=s.filter(x=>x.k===1);
@@ -217,8 +230,8 @@ function put(v){
 }
 function addPlayer(){if(g.players.length>11)return;const id=g.next++;g.players.push({id,name:''});draw();$('n'+id).focus()}
 
-const bump=(k,d)=>()=>{g[k]=Math.min(9,Math.max(1,g[k]+d));draw()};
-$('max-d').onclick=bump('max',-1);$('max-u').onclick=bump('max',1);$('reps-d').onclick=bump('reps',-1);$('reps-u').onclick=bump('reps',1);
+for(const k in LIM)for(const [s,d] of [['-d',-1],['-u',1]])$(k+s).onclick=()=>{g[k]=Math.min(LIM[k],Math.max(1,g[k]+d));draw()};
+$('modes').onclick=e=>{const m=e.target.dataset.m;if(m){g.mode=m;draw()}};
 $('down').onchange=e=>{g.down=e.target.checked;draw()};
 $('addp').onclick=addPlayer;
 $('plist').oninput=e=>{g.players[e.target.dataset.p].name=e.target.value;$('first').innerHTML=names();save()};
@@ -229,6 +242,7 @@ $('plist').onclick=e=>{const i=e.target.dataset.x;if(i===undefined)return;keep()
 $('start').onclick=()=>{g.on=true;editing=false;act=empty();draw();scrollTo(0,0)};
 $('edit').onclick=()=>{editing=true;draw();scrollTo(0,0)};
 $('fresh').onclick=()=>{keep();g={...g,s:{},d:{},on:false,cur:0};editing=false;act=null;draw();scrollTo(0,0);toast('Scores cleared',true)};
+$('shut').onclick=()=>{clearTimeout(timer);$('toast').hidden=true};
 $('undo').onclick=()=>{if(!prev)return;({g,editing}=JSON.parse(prev));prev=null;act=empty();$('toast').hidden=true;draw()};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(table().map(x=>`${x.k}. ${x.n} ${x.t}`).join('\n'));toast('Scores copied')}catch{toast('This browser blocked copying')}};
 $('back').onclick=()=>go(g.cur-1);$('fwd').onclick=()=>go(g.cur+1);$('next').onclick=()=>go(g.cur+1);$('clear').onclick=()=>put(null);
@@ -238,7 +252,7 @@ $('sheet').onclick=e=>{const r=e.target.closest('tr')?.dataset.r;if(r!==undefine
 addEventListener('keydown',e=>{if(!g.on||editing||e.metaKey||e.ctrlKey||e.altKey)return;if(/^\d$/.test(e.key)&&+e.key<=seq()[g.cur])put(+e.key);else if(e.key==='Backspace'){e.preventDefault();put(null)}});
 
 const boot=d=>{let s=d?.g;if(!s)try{s=JSON.parse(localStorage.getItem(KEY))}catch{}
-  if(s&&Array.isArray(s.players)&&s.players.length&&s.s)g={...blank(),...s};editing=!!d?.editing;act=empty();draw()};
+  if(s&&Array.isArray(s.players)&&s.players.length&&s.s)g={...blank(),...s};if(!USES[g.mode])g.mode='up';editing=!!d?.editing;act=empty();draw()};
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 }
 </script>
